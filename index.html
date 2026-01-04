@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en" class="notranslate" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="google" content="notranslate">
+    <title>MOOC | Oxford Standards</title>
+    
+    <!-- Tailwind CSS (Styling) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel (for JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Font: Inter (Modern) & Playfair Display (Oxford elegance) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        oxford: '#002147', // Royal Oxford Blue
+                        paper: '#ffffff',
+                        offwhite: '#f8fafc',
+                        accent: '#e2e8f0',
+                        text: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    borderRadius: {
+                        'none': '0px', // ENFORCING NO ROUNDED CORNERS
+                        'sm': '0px',
+                        'md': '0px',
+                        'lg': '0px',
+                        'xl': '0px',
+                        '2xl': '0px',
+                        'full': '0px',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Global Overrides for Hypermodern Look */
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* Disable translation popup */
+        .skiptranslate { display: none !important; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #002147; 
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes spin-square {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(90deg); }
+            50% { transform: rotate(180deg); }
+            75% { transform: rotate(270deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .loader-square {
+            animation: spin-square 2s infinite cubic-bezier(0.6, 0.05, 0.15, 0.95);
+        }
+
+        /* Touch improvements */
+        .touch-target {
+            min-height: 48px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // ==========================================================================================
+        //  ADMINISTRATION ZONE - ZDE VKLÁDEJTE DATA / PASTE DATA HERE
+        // ==========================================================================================
+        //  Instructions:
+        //  1. Format each line: SUBJECT_ID   DATE   TITLE   LINK
+        //  2. Use at least one space between parts.
+        //  3. The system automatically sorts by date.
+        // ==========================================================================================
+        
+        const RAW_DATA_STREAM = `
+            UPOL_PROJEKCE      12.12.2025   Úvod do technické projekce              #material
+            UPOL_PROJEKCE      15.12.2025   Pokročilé CAD systémy                   #material
+ZS_ON_67            07.12.2025    Předchozí témata                        https://drive.google.com/file/d/1S5Xn_jqs0APN1vwdzQAkVPDH5G5Pd5xC/view
+ZS_ON_67            08.12.2025    Sociální skupiny / Významná místa regionu https://gemini.google.com/share/125c8111e968
+ZS_ON_67            11.12.2025    Sociální skupiny / Tradice a zvyky      https://gemini.google.com/share/6d24b16a7bff
+ZS_ON_67            15.12.2025    Evaluace                                https://gemini.google.com/share/f389e2440cec
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+            
+
+        `;
+
+        // ==========================================================================================
+        //  CONFIGURATION (SCHOOLS & SUBJECTS DEFINITIONS)
+        // ==========================================================================================
+        
+        const SCHOOLS_CONFIG = [
+            {
+                id: 'UPOL',
+                name: 'Univerzita Palackého v Olomouci',
+                shortName: 'UPOL',
+                subjects: [
+                    { id: 'UPOL_PROJEKCE', name: 'Technická projekce' }
+                ]
+            },
+            {
+                id: 'VOS',
+                name: 'Vyšší odborná škola Olomouc',
+                shortName: 'VOŠ Olomouc',
+                subjects: [
+                    { id: 'VOS_PEDAGOGIKA', name: 'Předškolní pedagogika' },
+                    { id: 'VOS_VETERINA', name: 'Veterinářství' },
+                    { id: 'VOS_SOC_PRACE', name: 'Sociální práce' }
+                ]
+            },
+            {
+                id: 'ZS',
+                name: 'Základní škola Přemyslovice',
+                shortName: 'ZŠ Přemyslovice',
+                subjects: [
+                    { id: 'ZS_ON_67', name: 'Občanská nauka 6_7' },
+                    { id: 'ZS_ZEM_67', name: 'Zeměpis 6_7' },
+                    { id: 'ZS_DEJ_67', name: 'Dějepis 6_7' },
+                    { id: 'ZS_ON_89', name: 'Občanská nauka 8_9' },
+                    { id: 'ZS_ZEM_8', name: 'Zeměpis 8' },
+                    { id: 'ZS_ZEM_89', name: 'Zeměpis 8_9' },
+                    { id: 'ZS_MAT_6', name: 'Matematika 6' },
+                    { id: 'ZS_MAT_7', name: 'Matematika 7' },
+                    { id: 'ZS_FYZ_67', name: 'Fyzika 6_7' }
+                ]
+            }
+        ];
+
+        // ==========================================================================================
+        //  CORE APPLICATION LOGIC
+        // ==========================================================================================
+
+        // Unified Icon Component
+        const MaterialIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" strokeLinejoin="miter" className="text-oxford">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <line x1="10" y1="9" x2="8" y2="9"></line>
+            </svg>
+        );
+
+        const ArrowRight = () => (
+             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+        );
+
+        const ChevronLeft = () => (
+             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+        );
+
+        const LogOutIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+        );
+
+        // Data Parser
+        const parseRawData = (raw) => {
+            const lines = raw.trim().split('\n');
+            const data = [];
+
+            lines.forEach(line => {
+                const parts = line.trim().split(/\s+/); // Split by whitespace
+                if (parts.length < 4) return;
+
+                const id = parts[0];
+                const dateRaw = parts[1];
+                const link = parts[parts.length - 1];
+                
+                // Title is everything in between date and link
+                const title = parts.slice(2, parts.length - 1).join(' ');
+
+                // Parse Date for sorting (assuming DD.MM.YYYY)
+                const [day, month, year] = dateRaw.split('.');
+                const dateObj = new Date(`${year}-${month}-${day}`);
+
+                data.push({
+                    subjectId: id,
+                    dateStr: dateRaw,
+                    dateObj: dateObj,
+                    title: title,
+                    link: link
+                });
+            });
+
+            // Sort by date (Newest first, or Oldest first? Prompt said: "nejstarší po nejaktuálnější")
+            // So Oldest -> Newest
+            return data.sort((a, b) => a.dateObj - b.dateObj);
+        };
+
+        const App = () => {
+            const [view, setView] = useState('login'); // login, loading, schools, subjects, materials
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState(false);
+            const [selectedSchool, setSelectedSchool] = useState(null);
+            const [selectedSubject, setSelectedSubject] = useState(null);
+            
+            // Processed Data
+            const materials = useMemo(() => parseRawData(RAW_DATA_STREAM), []);
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (password === 'mooc2025') {
+                    setView('loading');
+                    setTimeout(() => {
+                        setView('schools');
+                    }, 2000); // 2 second fake loading
+                } else {
+                    setError(true);
+                    setTimeout(() => setError(false), 2000); // Reset error visual
+                }
+            };
+
+            const handleLogout = () => {
+                setPassword('');
+                setSelectedSchool(null);
+                setSelectedSubject(null);
+                setView('login');
+            };
+
+            const getMaterialsForSubject = (subjId) => {
+                return materials.filter(m => m.subjectId === subjId);
+            };
+
+            // --- VIEW COMPONENTS ---
+
+            // 1. LOGIN VIEW
+            if (view === 'login') {
+                return (
+                    <div className="min-h-screen bg-oxford flex flex-col items-center justify-center p-6 text-white relative overflow-hidden">
+                        
+                        {/* Abstract Background Element */}
+                        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-900/20 transform rotate-45 translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
+
+                        <div className="w-full max-w-md z-10">
+                            <h1 className="font-serif text-5xl md:text-7xl font-bold mb-2 tracking-tighter">MOOC</h1>
+                            <p className="text-blue-200 text-sm uppercase tracking-[0.2em] mb-12 border-l-2 border-white pl-4 py-1">
+                                The educational technology inspired by University of Oxford standards
+                            </p>
+
+                            <form onSubmit={handleLogin} className="space-y-8">
+                                <div className="group relative">
+                                    <input 
+                                        type="password" 
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="ENTER ACCESS CODE"
+                                        className={`w-full bg-transparent border-b-2 ${error ? 'border-red-500' : 'border-white/30 focus:border-white'} text-white text-xl py-4 px-2 outline-none transition-all placeholder-white/40 rounded-none`}
+                                    />
+                                    {error && <span className="absolute -bottom-6 left-0 text-red-400 text-xs uppercase tracking-widest">Access Denied</span>}
+                                </div>
+                                
+                                <button 
+                                    type="submit"
+                                    className="w-full bg-white text-oxford font-bold py-4 px-8 uppercase tracking-widest hover:bg-blue-50 transition-colors flex items-center justify-between group touch-target"
+                                >
+                                    <span>Authenticate</span>
+                                    <span className="transform group-hover:translate-x-1 transition-transform"><ArrowRight /></span>
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <div className="absolute bottom-6 text-center opacity-40 text-xs tracking-widest uppercase">
+                            npor. PhDr. Mgr. Bc. Petr Hofman, EngTech
+                        </div>
+                    </div>
+                );
+            }
+
+            // 2. LOADING VIEW
+            if (view === 'loading') {
+                return (
+                    <div className="min-h-screen bg-white flex flex-col items-center justify-center relative">
+                        {/* Hypermodern Square Loader */}
+                        <div className="w-16 h-16 border-4 border-oxford border-t-transparent loader-square mb-8"></div>
+                        <h2 className="text-oxford font-bold tracking-[0.3em] uppercase animate-pulse">Initializing System</h2>
+                    </div>
+                );
+            }
+
+            // 3. HEADER (Visible for Inner Pages)
+            const Header = () => (
+                <header className="bg-oxford text-white p-6 sticky top-0 z-50 shadow-2xl shadow-blue-900/20">
+                    <div className="max-w-6xl mx-auto flex justify-between items-center">
+                        <div>
+                            <h1 className="font-serif text-2xl md:text-3xl font-bold tracking-tight">MOOC</h1>
+                        </div>
+                        <button onClick={handleLogout} className="text-white/70 hover:text-white flex items-center gap-2 uppercase text-xs tracking-widest touch-target">
+                            <span>Logout</span>
+                            <LogOutIcon />
+                        </button>
+                    </div>
+                </header>
+            );
+
+            // 4. SCHOOL SELECTION
+            if (view === 'schools') {
+                return (
+                    <div className="min-h-screen bg-offwhite">
+                        <Header />
+                        <main className="max-w-6xl mx-auto p-6 animate-fade-in">
+                            <h2 className="text-oxford text-xl md:text-3xl font-bold uppercase tracking-wide mb-8 border-l-4 border-oxford pl-4 py-2">
+                                Select Institution
+                            </h2>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 border-t border-l border-gray-200">
+                                {SCHOOLS_CONFIG.map((school) => (
+                                    <div 
+                                        key={school.id}
+                                        onClick={() => {
+                                            setSelectedSchool(school);
+                                            setView('subjects');
+                                        }}
+                                        className="bg-white border-r border-b border-gray-200 p-8 md:p-12 hover:bg-oxford hover:text-white transition-all cursor-pointer group flex flex-col justify-between min-h-[250px] touch-target"
+                                    >
+                                        <div className="text-4xl md:text-5xl font-serif font-bold text-gray-200 group-hover:text-white/20 mb-4 transition-colors">
+                                            {school.id}
+                                        </div>
+                                        <div>
+                                            <h3 className="text-xl font-bold uppercase tracking-wide mb-2 leading-tight">{school.name}</h3>
+                                            <div className="w-8 h-1 bg-oxford group-hover:bg-white mt-4 transition-all group-hover:w-16"></div>
+                                        </div>
+                                        <div className="mt-4 text-xs uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2">
+                                            Enter Portal <ArrowRight />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </main>
+                        <footer className="bg-white border-t border-gray-100 p-8 mt-12 text-center text-oxford/40 text-xs uppercase tracking-widest">
+                             npor. PhDr. Mgr. Bc. Petr Hofman, EngTech
+                        </footer>
+                    </div>
+                );
+            }
+
+            // 5. SUBJECT SELECTION
+            if (view === 'subjects') {
+                return (
+                    <div className="min-h-screen bg-offwhite">
+                        <Header />
+                        <main className="max-w-6xl mx-auto p-6 animate-fade-in">
+                            <button 
+                                onClick={() => { setSelectedSchool(null); setView('schools'); }}
+                                className="mb-6 text-oxford/60 hover:text-oxford flex items-center gap-2 uppercase text-xs tracking-widest touch-target"
+                            >
+                                <ChevronLeft /> Back to Institutions
+                            </button>
+
+                            <h2 className="text-oxford text-xl md:text-3xl font-bold uppercase tracking-wide mb-2">
+                                {selectedSchool.name}
+                            </h2>
+                            <p className="text-gray-500 uppercase tracking-widest text-sm mb-12">Lectures and seminars</p>
+                            
+                            <div className="space-y-1">
+                                {selectedSchool.subjects.map(subject => (
+                                    <div 
+                                        key={subject.id}
+                                        onClick={() => {
+                                            setSelectedSubject(subject);
+                                            setView('materials');
+                                        }}
+                                        className="bg-white p-6 border-l-4 border-transparent hover:border-oxford hover:shadow-lg transition-all cursor-pointer flex items-center justify-between group touch-target"
+                                    >
+                                        <span className="text-lg font-semibold text-gray-800 group-hover:text-oxford transition-colors">
+                                            {subject.name}
+                                        </span>
+                                        <span className="text-gray-300 group-hover:text-oxford transition-colors">
+                                            <ArrowRight />
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </main>
+                    </div>
+                );
+            }
+
+            // 6. MATERIAL LIST (Detail)
+            if (view === 'materials') {
+                const subjectMaterials = getMaterialsForSubject(selectedSubject.id);
+
+                return (
+                    <div className="min-h-screen bg-offwhite">
+                        <Header />
+                        <main className="max-w-6xl mx-auto p-6 animate-fade-in">
+                             <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+                                <button 
+                                    onClick={() => { setSelectedSubject(null); setView('subjects'); }}
+                                    className="text-oxford/60 hover:text-oxford flex items-center gap-2 uppercase text-xs tracking-widest touch-target"
+                                >
+                                    <ChevronLeft /> Back
+                                </button>
+                                <div className="text-right">
+                                    <h2 className="text-oxford text-2xl font-bold uppercase tracking-tight">{selectedSubject.name}</h2>
+                                    <p className="text-xs uppercase tracking-widest text-gray-500">{selectedSchool.name}</p>
+                                </div>
+                            </div>
+
+                            <div className="bg-white shadow-xl shadow-blue-900/5 min-h-[50vh] border-t-4 border-oxford">
+                                {subjectMaterials.length === 0 ? (
+                                    <div className="p-12 text-center text-gray-400 uppercase tracking-widest">
+                                        No materials available
+                                    </div>
+                                ) : (
+                                    <div className="divide-y divide-gray-100">
+                                        <div className="hidden md:grid grid-cols-12 gap-4 p-4 bg-gray-50 text-xs font-bold text-gray-400 uppercase tracking-widest">
+                                            <div className="col-span-2">Datum</div>
+                                            <div className="col-span-8">Téma</div>
+                                            <div className="col-span-2 text-right">Materiál</div>
+                                        </div>
+                                        
+                                        {subjectMaterials.map((item, idx) => (
+                                            <div key={idx} className="group hover:bg-blue-50/50 transition-colors p-4 md:p-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center">
+                                                
+                                                {/* Date (Mobile vs Desktop) */}
+                                                <div className="col-span-12 md:col-span-2 flex items-center gap-2">
+                                                    <span className="text-oxford font-mono text-sm font-bold bg-blue-100/50 px-2 py-1">
+                                                        {item.dateStr}
+                                                    </span>
+                                                </div>
+
+                                                {/* Title */}
+                                                <div className="col-span-10 md:col-span-8">
+                                                    <h4 className="text-lg font-medium text-gray-800 group-hover:text-oxford transition-colors">
+                                                        {item.title}
+                                                    </h4>
+                                                </div>
+
+                                                {/* Link / Icon */}
+                                                <div className="col-span-2 md:col-span-2 flex justify-end">
+                                                    <a 
+                                                        href={item.link} 
+                                                        target="_blank" 
+                                                        rel="noopener noreferrer"
+                                                        className="w-10 h-10 flex items-center justify-center border border-gray-200 text-gray-400 hover:border-oxford hover:bg-oxford hover:text-white transition-all rounded-none touch-target"
+                                                        title="Otevřít materiál"
+                                                    >
+                                                        <MaterialIcon />
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </main>
+                        <footer className="p-8 text-center text-oxford/40 text-xs uppercase tracking-widest">
+                             npor. PhDr. Mgr. Bc. Petr Hofman, EngTech
+                        </footer>
+                    </div>
+                );
+            }
+
+            return null;
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
